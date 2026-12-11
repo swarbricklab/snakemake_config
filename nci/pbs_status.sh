@@ -48,8 +48,13 @@ if [[ -z $status ]]; then
 elif [[ $status == "R" || $status == "Q" || $status == "E" ]]; then
     echo "running"
 elif [[ $status == "F" ]]; then
-    # check exit code
-    exit_status=$(qstat -x $jobid -f -F dsv | sed 's/|/\n/g' | grep Exit_status)
+    # check exit code. When this second qstat call fails, such as when it cannot
+    # reach the server, answer running so that Snakemake asks again.
+    if ! details=$(qstat -x $jobid -f -F dsv); then
+        echo "running"
+        exit
+    fi
+    exit_status=$(echo "$details" | sed 's/|/\n/g' | grep Exit_status)
     exit_status=${exit_status##*=}      # full code (was last char only: 10/130 read as 0)
     exit_status=${exit_status//[[:space:]]/}
     echo -e "$(date '+%s')\t$jobid\t$exit_status" >> $log
