@@ -16,6 +16,23 @@ if [ ! -f $log ]; then
     echo -e "time\t\tjobid\t\tstatus" > $log
 fi
 
+# Answer from the job's own log when PBS has written it. Gadi ends the log with a
+# usage block that gives the job's id and exit status. The id check skips a log
+# left at the same path by an earlier job, such as the first attempt of a retry.
+joblog=$(grep -m 1 "^$jobid"$'\t' logs/joblogs/job_log_paths.tsv 2>/dev/null | cut -d $'\t' -f 2)
+if [ -f "$joblog" ] && grep -q "Job Id: *$jobid\." "$joblog"; then
+    exit_status=$(awk '/^ *Exit Status:/ {print $3}' "$joblog" | tail -n 1)
+    if [[ $exit_status =~ ^-?[0-9]+$ ]]; then
+        echo -e "$(date '+%s')\t$jobid\tlog:$exit_status" >> $log
+        if [[ $exit_status == "0" ]]; then
+            echo "success"
+        else
+            echo "failed"
+        fi
+        exit
+    fi
+fi
+
 # Check time of last poll and exit with "running" if less than two minutes have elapsed
 if grep -q $jobid $log; then
     last_time=$(grep $jobid $log | tail -n 1 | cut -d $'\t' -f 1)

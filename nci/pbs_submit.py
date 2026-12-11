@@ -150,7 +150,8 @@ log_dir="logs/joblogs/{}".format(params["name"])
 os.makedirs(log_dir, exist_ok=True)
 command += select_queue(params["mem_mb"], params["disk_mb"], provided_queue)
 command += calculate_walltime(params["runtime"])
-command += " -o " + log_dir + "/{}.{}.log -- ".format(params["name"], params["jobid"])
+log_file = "{}/{}.{}.log".format(log_dir, params["name"], params["jobid"])
+command += " -o " + log_file + " -- "
 command += " {}".format(jobscript)
 logging.info("submit command: " + command)
 
@@ -172,4 +173,7 @@ else:
         jobid = res.strip().split(".")[0]
     else:
         jobid = res.strip().split()[-1]
+    # pbs_status.sh looks up the job's log in this table and reads the exit status from it.
+    with open("logs/joblogs/job_log_paths.tsv", "a") as job_log_paths:
+        job_log_paths.write("{}\t{}\n".format(jobid, log_file))
     print(jobid)

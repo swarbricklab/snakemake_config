@@ -73,7 +73,11 @@ The result is reported back to Snakemake as either "running", "success" or "fail
 Snakemake then makes decisions such as to whether to wait, restart the job or submit follow up jobs according to this report.
 
 This script is specified for the `cluster-status` option in `config.yaml` above. 
-Snakemake reads this script to check on the status of submitted jobs every 10 seconds (not configurable) but only actually checks the job status every two minutes in order to avoid spamming the job scheduler.
-This means that it can take up to two minutes for Snakemake to realise that a job has finished, but this is the price that we pay for being good NCI citizens.
+Snakemake runs this script for each submitted job every 10 seconds (not configurable).
+When a job ends, PBS writes its log, and on Gadi the log ends with a usage block that gives the job's id and exit status.
+`pbs_submit.py` records each job's log path in `logs/joblogs/job_log_paths.tsv`, and the script answers from the log once it names the job and holds an exit status, without a query to the scheduler.
+Until then, the script asks PBS with `qstat` at most once every two minutes per job, to avoid spamming the job scheduler.
+Snakemake therefore sees a job's end within about 10 seconds of PBS writing the log.
+A job with no log or no usage block, such as one deleted while queued, is seen through `qstat`, up to two minutes late.
 
 As well as reporting back to Snakemake, this script also records its observations in `logs/joblogs/job_status.log`, which can be used to debug problems with the interface between Snakemake and PBS Pro.
